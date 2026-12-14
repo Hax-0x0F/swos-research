@@ -4,6 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RE_DIR = ROOT / "tools" / "re"
+IMAGE = ROOT / "swos-css326-2.20.bin"
 
 
 def load_module(name: str, path: Path):
@@ -14,6 +15,7 @@ def load_module(name: str, path: Path):
 
 
 @unittest.skipIf(importlib.util.find_spec("unicorn") is None, "unicorn not installed")
+@unittest.skipUnless(IMAGE.exists(), "firmware image is local and gitignored")
 class SnmpOverflowEmulatorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
