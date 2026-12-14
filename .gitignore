@@ -3,3 +3,14 @@
 *.rep/
 /tmp/
 .DS_Store
+
+# Private notes between sessions (AGENTS.md, Handoff)
+/handoff/
+# Local data: runs, screenshots, problem reports
+/work/
+# Firmware image and generated reverse-engineering artifacts (kept locally, not tracked)
+/swos-css326-2.20.bin
+/artifacts/
+# Personal Claude Code settings
+.claude/settings.local.json
+__pycache__/

@@ -1,13 +1,16 @@
 # MikroTik SwOS 2.20 (CSS326-24G-2S+) firmware research
 
-Working repository for static security research on `swos-css326-2.20.bin`.
+Static security research on `swos-css326-2.20.bin` (73,232 bytes).
 
-- `swos-css326-2.20.bin` — firmware image under analysis (73,232 bytes).
-- `RESEARCH.md` — current findings, memory map, tooling, and next steps.
-- `tools/ghidra_scripts/` — Ghidra headless scripts used for dumping/decompiling.
-- `artifacts/` — exported decompilation, function/string lists, and decompressed static `index.html`.
+The firmware image, decompiler output in `artifacts/`, `work/` and private notes in `handoff/` are local and ignored
+by Git.
 
-Quick analysis setup:
+- [docs/swos-2.20.md](docs/swos-2.20.md): memory map, parsers, endpoints and research notes.
+- [docs/snmp-overflow.md](docs/snmp-overflow.md): verified pre-auth SNMP TX overflow, PoC and memory map.
+- [docs/roadmap.md](docs/roadmap.md): direction and open audits.
+- [tools/re/README.md](tools/re/README.md): Ghidra and r2 commands plus helper scripts.
+
+## Analysis setup
 
 ```bash
 mkdir -p /tmp/swos_proj
@@ -17,4 +20,4 @@ mkdir -p /tmp/swos_proj
   -loader BinaryLoader -loader-baseAddr 0x40020000 -overwrite
 ```
 
-See `RESEARCH.md` for important addresses, parser state machine details, and the current SNMP candidate bug.
+Run `scripts/check.sh` before a commit.
