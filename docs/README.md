@@ -20,5 +20,6 @@ settle it.
 - [SNMP findings](findings/snmp.md)
 - [Parser and dispatcher findings](findings/parsers.md)
 - [Session 3 parser and dispatcher audit](audit-parsers.md)
+- [RB260GS SwOS 1.17 `.lzb` notes](rb260-1.17.md)
 
 ## Experiments

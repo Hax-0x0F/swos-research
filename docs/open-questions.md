@@ -21,3 +21,10 @@ experiment or source would settle it. Remove the entry when it is settled, and u
 - Settle by: an isolated CSS326 test with a mirrored port and PCAP to see the frame on the wire, or vendor
   documentation for the 98DX3216 CPU-port DMA and MAC. Also observe whether the DMA reads the 4-byte FCS area
   past the slot.
+
+## RB260GS SNMP response handling
+
+- Claim: the SNMP response builder in RB260GS SwOS 1.17 has a length-check bug similar to the CSS326 TX overflow.
+- Where: [RB260GS SwOS 1.17 `.lzb` notes](rb260-1.17.md#open).
+- Settle by: locating the UDP/161 handler and response builder in the decoded 8051 image and checking its length
+  limit, or testing on hardware after user approval.
