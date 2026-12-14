@@ -24,6 +24,9 @@ class SnmpOverflowPocTests(unittest.TestCase):
         self.assertEqual(meta["n_varbinds"], 40)
         self.assertTrue(payload.startswith(b"\x30\x82\x03\x46"))
         self.assertTrue(payload.endswith(b"\x05\x00"))
+        # sysName.0 (1.3.6.1.2.1.1.5.0), not sysContact.0.
+        self.assertIn(b"\x06\x08\x2b\x06\x01\x02\x01\x01\x05\x00", payload)
+        self.assertNotIn(b"\x06\x08\x2b\x06\x01\x02\x01\x01\x04\x00", payload)
 
     def test_unknown_oid_request_is_255_bytes(self):
         poc = load_poc_module()

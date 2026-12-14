@@ -14,7 +14,7 @@ addresses and a reproducible artifact. The SNMP overflow and the parser/dispatch
 1. SNMP overflow: verified trigger, impact and memory map in [SNMP overflow verification](snmp-overflow.md).
 2. Attack surface audit: POST parser, MNDP/DHCP, dispatcher and HTTP leftover path in
    [Session 3 audit](audit-parsers.md).
-3. Next step: runtime validation of the SNMP overflow impact on an emulator or device with user approval.
+3. Unicorn harness reproduces the 175-byte overflow locally; hardware/emulator impact validation is next.
 4. Compare with a newer SwOS image to see whether the SNMP bound or parser checks changed.
 
 ## Non-goals

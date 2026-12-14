@@ -6,7 +6,8 @@ The SNMPv2c GetRequest handler builds a response in a 0x600-byte TX slot. The pr
 before and after each varbind, but one varbind can write up to 261 bytes, so a request can write 175 bytes past the
 slot.
 
-- Evidence: [SNMP overflow verification](../snmp-overflow.md) and `tools/re/snmp_overflow_poc.py`.
+- Evidence: [SNMP overflow verification](../snmp-overflow.md), `tools/re/snmp_overflow_poc.py` and
+  `tools/re/emulate_snmp.py` (Unicorn confirms 175-byte writes for slot 0 and slot 7).
 - Confidence: confirmed (2026-12-14)
 
 ## Overflow target is TX buffers or the console ring

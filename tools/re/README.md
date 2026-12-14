@@ -42,6 +42,9 @@ r2 -q -a arm -b 16 -m 0x40020000 swos-css326-2.20.bin
 
 - `snmp_overflow_poc.py`: builds the SNMPv2c GetRequest that overflows a TX slot; writes
   `artifacts/snmp_overflow_getrequest.bin` and prints the size accounting.
+- `emulate_snmp.py`: Unicorn harness that calls dispatcher `0x40024c70` with a synthetic RX frame and records
+  writes past the TX slot. Requires `unicorn` from `tools/requirements-dev.txt` and the local firmware image:
+  `python3 tools/re/emulate_snmp.py --slot 0`. Use `--slot 7` to see the console ring write.
 
 ## Helper functions
 

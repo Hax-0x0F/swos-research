@@ -8,7 +8,7 @@ by Git.
 - [docs/swos-2.20.md](docs/swos-2.20.md): memory map, parsers, endpoints and research notes.
 - [docs/snmp-overflow.md](docs/snmp-overflow.md): verified pre-auth SNMP TX overflow, PoC and memory map.
 - [docs/roadmap.md](docs/roadmap.md): direction and open audits.
-- [tools/re/README.md](tools/re/README.md): Ghidra and r2 commands plus helper scripts.
+- [tools/re/README.md](tools/re/README.md): Ghidra/r2 commands, PoC generator and Unicorn emulator harness.
 
 ## Analysis setup
 

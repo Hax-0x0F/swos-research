@@ -49,8 +49,9 @@ updated: 2026-12-14
 - Useful deterministic MIB values for overflow sizing:
   - entry 0 `1.3.6.1.2.1.1.1.0` (sysDescr): `vtype=0x16`, value = `0x4005802e` (board name, factory `"CSS326-24G-2S+"`)
     + `" SwOS v"` (`0x4002ced9`) + `0x4005806e` (`"2.20"`) = **25 B** → response varbind 39 B.
-  - entry 4 `1.3.6.1.2.1.1.4.0` (sysContact): `vtype=0x0d`, `ptr=0x4005805e` (`"MikroTik"` default) = 8 B → response
-    varbind 22 B.
+  - entry 4 `1.3.6.1.2.1.1.5.0` (sysName): `vtype=0x0d`, `ptr=0x4005805e` (`"MikroTik"` default) = 8 B →
+    response varbind 22 B. `1.3.6.1.2.1.1.4.0` points to the `snmp.b` `ci` field (empty by default), so it is
+    not used for padding.
   - entry 1 `1.3.6.1.2.1.1.2.0` (sysObjectID): `vtype=0x00`, static TLV at `0x4002ca52` (10 B:
     `06 08 2b 06 01 04 01 f5 0c 02`) → varbind 22 B.
 
@@ -59,7 +60,7 @@ updated: 2026-12-14
 - Tool: `tools/re/snmp_overflow_poc.py`; generated payload: `artifacts/snmp_overflow_getrequest.bin` (842 B).
 - Request: SNMPv2c GetRequest, community `"public"`, version 1, request-id 1, 40 varbinds:
   - 30× `sysDescr.0` (39 B response each)
-  - 9× `sysContact.0` (22 B response each)
+  - 9× `sysName.0` (22 B response each)
   - 1× unknown OID with raw OID content length 255 (first byte `0x00` < `0x2b`, so MIB scan immediately takes no-match
     path)
 - Response accounting (matches code at `0x40025ad8..0x4002625a`):
@@ -69,6 +70,10 @@ updated: 2026-12-14
   - `used_total = 1661`; payload capacity from SNMP start (`slotbase+0x32`) to slot end (`slotbase+0x600`) = **1486
     (`0x5ce`) B**
   - overflow = **175 bytes** (`used_total - 1486`)
+- Unicorn confirmation: `tools/re/emulate_snmp.py` calls the dispatcher 0x40024c70 with the synthetic RX frame.
+  - With initial TX slot 0 it writes 175 bytes at `0x40061f00..0x40061faf` (next TX slot).
+  - With slot 7 it writes the same 175 bytes at `0x40064900..0x400649af` (console ring data).
+  - The harness seeds minimal RAM state and does not boot the switch ASIC.
 - Write destinations:
   - slot offsets `0x000..0x0ac` = final request OID bytes `[82..254]` (173 attacker-controlled bytes)
   - slot offset `0x0ad` = `0x80`, `0x0ae` = `0x00` (value tag/len)

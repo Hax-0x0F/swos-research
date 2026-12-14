@@ -17,7 +17,7 @@ Response size accounting (all deterministic with the factory defaults):
   fixed response header before varbind list content: 32 bytes
   sysDescr.0  (1.3.6.1.2.1.1.1.0): OID 8 B, value "CSS326-24G-2S+ SwOS v2.20"
                                       (25 B) -> 39 B varbind
-  sysContact.0(1.3.6.1.2.1.1.4.0): OID 8 B, value "MikroTik" (8 B)
+  sysName.0   (1.3.6.1.2.1.1.5.0): OID 8 B, value "MikroTik" (8 B)
                                       -> 22 B varbind
   30*39 + 9*22 = 1170 + 198 = 1368 -> used = 32 + 1368 = 1400 (check passes)
   final varbind: unknown OID, raw OID length 255 -> 2 + 2 + 255 + 2 = 261 B
@@ -43,7 +43,7 @@ USED_LIMIT = 0x578          # 1400
 FIXED_RESPONSE_HEADER = 32
 
 SYS_DESCR = "1.3.6.1.2.1.1.1.0"      # entry 0, vtype 0x16, value len 25
-SYS_CONTACT = "1.3.6.1.2.1.1.4.0"    # entry 4, vtype 0x0d, value "MikroTik" (8)
+SYS_NAME = "1.3.6.1.2.1.1.5.0"        # vtype 0x0d, default "MikroTik" (8 B)
 
 
 def enc_length(n: int) -> bytes:
@@ -94,29 +94,29 @@ def varbind(oid_content: bytes) -> bytes:
 
 def build_request(board: str = "CSS326-24G-2S+", version: str = "2.20") -> tuple[bytes, dict]:
     descr_value = f"{board} SwOS v{version}".encode()
-    contact_value = b"MikroTik"
+    name_value = b"MikroTik"
 
     # Sanity check the response-size assumptions.
     assert len(descr_value) == 25, len(descr_value)
-    assert len(contact_value) == 8, len(contact_value)
+    assert len(name_value) == 8, len(name_value)
 
     sys_descr_oid = encode_oid(SYS_DESCR)
-    sys_contact_oid = encode_oid(SYS_CONTACT)
-    assert len(sys_descr_oid) == 8 and len(sys_contact_oid) == 8
+    sys_name_oid = encode_oid(SYS_NAME)
+    assert len(sys_descr_oid) == 8 and len(sys_name_oid) == 8
 
     n_descr = 30
-    n_contact = 9
+    n_name = 9
     unknown_oid = bytes([0x00]) + bytes((i & 0xFF) for i in range(1, 255))
     assert len(unknown_oid) == 255
 
     vbs = [varbind(sys_descr_oid) for _ in range(n_descr)]
-    vbs += [varbind(sys_contact_oid) for _ in range(n_contact)]
+    vbs += [varbind(sys_name_oid) for _ in range(n_name)]
     vbs.append(varbind(unknown_oid))
 
     # Response-size accounting (matches code at 0x40025ad8..0x4002625a).
     vb_size_descr = 2 + (2 + 8) + (2 + len(descr_value))    # 39
-    vb_size_contact = 2 + (2 + 8) + (2 + len(contact_value))  # 22
-    used_before_final = FIXED_RESPONSE_HEADER + n_descr * vb_size_descr + n_contact * vb_size_contact
+    vb_size_name = 2 + (2 + 8) + (2 + len(name_value))  # 22
+    used_before_final = FIXED_RESPONSE_HEADER + n_descr * vb_size_descr + n_name * vb_size_name
     final_vb_size = 2 + 2 + 255 + 2   # varbind seq hdr + OID hdr + raw OID + value (tag+len)
     used_total = used_before_final + final_vb_size
     overflow = used_total - SLOT_PAYLOAD_CAPACITY
@@ -151,7 +151,7 @@ def main() -> None:
 
     print(f"SNMPv2c GetRequest payload: {len(payload)} bytes -> {out}")
     print(f"  varbinds:           {meta['n_varbinds']} "
-          f"(30x sysDescr.0, 9x sysContact.0, 1x unknown 255-byte OID)")
+          f"(30x sysDescr.0, 9x sysName.0, 1x unknown 255-byte OID)")
     print(f"  used before final:  {meta['used_before_final']} (limit {USED_LIMIT})")
     print(f"  final varbind:      {meta['final_vb_size']} bytes")
     print(f"  used after final:   {meta['used_total']}")
