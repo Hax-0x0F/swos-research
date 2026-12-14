@@ -191,7 +191,7 @@ def setup_emulator(uc: Uc, verbose: bool = False):
     return write32
 
 
-def emulate(snmp_payload: bytes, slot: int = 0, verbose: bool = False) -> dict:
+def emulate(snmp_payload: bytes, slot: int = 0, verbose: bool = False, queued_next: bool = False) -> dict:
     uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB)
     write32 = setup_emulator(uc, verbose)
     write32(NET + 0x5E8, slot)
@@ -206,6 +206,15 @@ def emulate(snmp_payload: bytes, slot: int = 0, verbose: bool = False) -> dict:
     uc.mem_write(RX_POOL, frame)
     write32(RX_RING + 0, 0x0C000000)
     write32(RX_RING + 4, desc_len << 16)
+
+    target_base = TX_POOL + (slot + 1) * SLOT_SIZE if slot < 7 else CONSOLE_RING
+    probe_len = 0x200
+    if queued_next and slot < 7:
+        # Pretend the next slot already holds a queued packet and its descriptor is busy.
+        uc.mem_write(target_base, b"\x01" * SLOT_SIZE)
+        write32(TX_RING + (slot + 1) * 0x10, 0x80301000)
+        write32(TX_RING + (slot + 1) * 0x10 + 4, 0x600 << 16)
+    target_before = bytes(uc.mem_read(target_base, probe_len))
 
     result_ptr = RAM_BASE + 0x1000
     write32(result_ptr, 0xDEADBEEF)
@@ -261,6 +270,11 @@ def emulate(snmp_payload: bytes, slot: int = 0, verbose: bool = False) -> dict:
     active_slot = observed_slot[0] if observed_slot[0] is not None else slot
     slot_end = TX_POOL + (active_slot + 1) * SLOT_SIZE
     overflow = [(a, s, v) for a, s, v in pool_writes if a >= slot_end]
+    tx_desc_word0 = struct.unpack("<I", uc.mem_read(TX_RING + active_slot * 0x10, 4))[0]
+    tx_desc_word4 = struct.unpack("<I", uc.mem_read(TX_RING + active_slot * 0x10 + 4, 4))[0]
+    tx_desc_len = tx_desc_word4 >> 16
+    target_after = bytes(uc.mem_read(target_base, probe_len))
+    changed = [i for i, (a, b) in enumerate(zip(target_before, target_after, strict=True)) if a != b]
     out = {
         "ok": ok,
         "pc": pc_end,
@@ -269,12 +283,20 @@ def emulate(snmp_payload: bytes, slot: int = 0, verbose: bool = False) -> dict:
         "hits": hits,
         "tx_slot": active_slot,
         "send_len": send_len[0],
+        "tx_desc_word0": tx_desc_word0,
+        "tx_desc_len": tx_desc_len,
+        "dma_overread": tx_desc_len - SLOT_SIZE if tx_desc_len else None,
         "pool_writes": len(pool_writes),
         "overflow_count": len(overflow),
         "overflow_lo": None,
         "overflow_hi": None,
         "overflow_first": overflow[:8],
+        "overflow_last": overflow[-8:],
         "slot_end": slot_end,
+        "target_base": target_base,
+        "target_changed_lo": min(changed) if changed else None,
+        "target_changed_hi": max(changed) + 1 if changed else None,
+        "target_changed_count": len(changed),
     }
     if overflow:
         out["overflow_lo"] = min(a for a, _, _ in overflow)
@@ -298,12 +320,13 @@ def main() -> int:
     parser.add_argument("--payload", type=Path, help="SNMP request payload file")
     parser.add_argument("--slot", type=int, default=0, choices=range(8), help="initial TX slot (default: 0)")
     parser.add_argument("-v", "--verbose", action="store_true")
+    parser.add_argument("--queued-next", action="store_true", help="pre-fill and mark the next TX slot busy")
     args = parser.parse_args()
 
     if not IMAGE.exists():
         sys.exit(f"firmware image not found: {IMAGE} (set SWOS_IMAGE)")
     payload = args.payload.read_bytes() if args.payload else load_default_payload()
-    result = emulate(payload, slot=args.slot, verbose=args.verbose)
+    result = emulate(payload, slot=args.slot, verbose=args.verbose, queued_next=args.queued_next)
     state = "ok" if result["ok"] else "stopped"
     print(
         f"dispatcher: {state} pc={result['pc']:#x} result={result['result']:#x} "
@@ -313,6 +336,11 @@ def main() -> int:
         print(f"error: {result['error']}")
     if result["send_len"] is not None:
         print(f"send payload length: {result['send_len']} bytes")
+    if result["tx_desc_len"]:
+        print(
+            f"TX descriptor: frame length {result['tx_desc_len']} bytes, "
+            f"slot {SLOT_SIZE} bytes, over-read {result['dma_overread']} bytes"
+        )
     if result["overflow_count"]:
         lo, hi = result["overflow_lo"], result["overflow_hi"]
         print(
@@ -323,6 +351,14 @@ def main() -> int:
             print(f"  write {address:#x} size={size} value={value:#x}")
         if lo >= CONSOLE_RING:
             print(f"slot 7 reaches console ring at {CONSOLE_RING:#x}")
+        elif result["target_changed_count"]:
+            print(
+                f"next TX slot target {result['target_base']:#x}: "
+                f"offsets {result['target_changed_lo']:#x}..{result['target_changed_hi'] - 1:#x} "
+                f"({result['target_changed_count']} bytes changed)"
+            )
+        if args.queued_next:
+            print("next TX slot was pre-filled as queued and marked busy")
     else:
         print("no overflow write observed")
     return 0 if result["ok"] and result["overflow_count"] else 1

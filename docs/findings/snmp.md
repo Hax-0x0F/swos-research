@@ -13,10 +13,12 @@ slot.
 ## Overflow target is TX buffers or the console ring
 
 Slots 0 to 6 overflow into the next TX buffer slot; slot 7 overflows into the first 175 bytes of console ring data
-at `0x40064900`. No descriptor, pointer or switch state is in reach, so the verified impact is packet corruption,
-malformed frames or a limited DoS, not direct RCE.
+at `0x40064900`. The 175 bytes cover the next slot's MAC, hardware tag, ethertype, IP/UDP headers and payload start.
+The TX descriptor length is 1715 B against a 1536 B slot, a 179 B DMA over-read. No descriptor, pointer or switch
+state is in reach, so the verified impact is packet corruption, malformed frames or a limited DoS, not direct RCE.
 
-- Evidence: [Memory after TX pool and exploitability](../snmp-overflow.md#memory-after-tx-pool-and-exploitability).
+- Evidence: [Memory after TX pool and exploitability](../snmp-overflow.md#memory-after-tx-pool-and-exploitability)
+  and `tools/re/emulate_snmp.py` (`--queued-next` proves writes while the next descriptor is busy).
 - Confidence: confirmed (2026-12-14)
 
 ## MIB scan and FDB cache bounds

@@ -29,6 +29,19 @@ class SnmpOverflowEmulatorTests(unittest.TestCase):
         self.assertEqual(result["overflow_count"], 175)
         self.assertEqual(result["overflow_lo"], 0x40061F00)
         self.assertEqual(result["overflow_hi"], 0x40061FAF)
+        self.assertEqual(result["tx_desc_len"], 1715)
+        self.assertEqual(result["dma_overread"], 179)
+        self.assertEqual(result["overflow_first"][0][2], 0x52)
+        self.assertEqual(result["overflow_last"][-1][2], 0x00)
+
+    def test_slot_0_corrupts_queued_next_slot(self):
+        payload, _ = self.poc.build_request()
+        result = self.emu.emulate(payload, slot=0, queued_next=True)
+        self.assertTrue(result["ok"], result)
+        self.assertEqual(result["target_base"], 0x40061F00)
+        self.assertEqual(result["target_changed_count"], 175)
+        self.assertEqual(result["target_changed_lo"], 0)
+        self.assertEqual(result["target_changed_hi"], 175)
 
     def test_slot_7_reaches_console_ring(self):
         payload, _ = self.poc.build_request()

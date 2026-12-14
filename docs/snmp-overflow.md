@@ -70,9 +70,16 @@ updated: 2026-12-14
   - `used_total = 1661`; payload capacity from SNMP start (`slotbase+0x32`) to slot end (`slotbase+0x600`) = **1486
     (`0x5ce`) B**
   - overflow = **175 bytes** (`used_total - 1486`)
-- Unicorn confirmation: `tools/re/emulate_snmp.py` calls the dispatcher 0x40024c70 with the synthetic RX frame.
+- Unicorn confirmation: `tools/re/emulate_snmp.py` calls the dispatcher `0x40024c70` with the synthetic RX frame.
   - With initial TX slot 0 it writes 175 bytes at `0x40061f00..0x40061faf` (next TX slot).
   - With slot 7 it writes the same 175 bytes at `0x40064900..0x400649af` (console ring data).
+  - The TX descriptor records frame length 1715 B against a 1536 B slot, so DMA would read 179 B past
+    the slot end: 175 B written by the overflow plus 4 untouched bytes after it.
+  - Next-slot layout overwritten by the 175 bytes: MAC `0x00..0x0b`, hardware tag `0x0c..0x13`,
+    ethertype `0x14..0x15`, IPv4 header `0x16..0x29`, UDP header `0x2a..0x31`, payload `0x32..0xae`.
+  - With `--queued-next` the next slot is pre-filled and its descriptor is marked busy. The overflow still
+    writes all 175 bytes (`0x00..0xae`), so the code only checks the current TX descriptor and can corrupt a
+    queued packet. The harness has no DMA timing model; on hardware the effect depends on DMA state.
   - The harness seeds minimal RAM state and does not boot the switch ASIC.
 - Write destinations:
   - slot offsets `0x000..0x0ac` = final request OID bytes `[82..254]` (173 attacker-controlled bytes)
