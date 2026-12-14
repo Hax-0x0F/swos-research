@@ -14,11 +14,14 @@ slot.
 
 Slots 0 to 6 overflow into the next TX buffer slot; slot 7 overflows into the first 175 bytes of console ring data
 at `0x40064900`. The 175 bytes cover the next slot's MAC, hardware tag, ethertype, IP/UDP headers and payload start.
-The TX descriptor length is 1715 B against a 1536 B slot, a 179 B DMA over-read. No descriptor, pointer or switch
-state is in reach, so the verified impact is packet corruption, malformed frames or a limited DoS, not direct RCE.
+The TX descriptor length is 1715 B against a 1536 B slot: 175 B of overflow payload plus the 4-byte frame FCS area.
+Firmware sets no TX frame-size limit, so whether the MAC transmits, truncates or drops the oversized frame is
+[unverified](../open-questions.md#mac-max-frame-behavior). No descriptor, pointer or switch state is in reach, so
+the verified impact is packet corruption or a limited DoS, not direct RCE.
 
-- Evidence: [Memory after TX pool and exploitability](../snmp-overflow.md#memory-after-tx-pool-and-exploitability)
-  and `tools/re/emulate_snmp.py` (`--queued-next` proves writes while the next descriptor is busy).
+- Evidence: [Memory after TX pool and exploitability](../snmp-overflow.md#memory-after-tx-pool-and-exploitability),
+  [TX length handling and MAC registers](../snmp-overflow.md#tx-length-handling-and-mac-registers) and
+  `tools/re/emulate_snmp.py` (`--queued-next` proves writes while the next descriptor is busy).
 - Confidence: confirmed (2026-12-14)
 
 ## MIB scan and FDB cache bounds

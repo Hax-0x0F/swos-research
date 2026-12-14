@@ -73,8 +73,9 @@ updated: 2026-12-14
 - Unicorn confirmation: `tools/re/emulate_snmp.py` calls the dispatcher `0x40024c70` with the synthetic RX frame.
   - With initial TX slot 0 it writes 175 bytes at `0x40061f00..0x40061faf` (next TX slot).
   - With slot 7 it writes the same 175 bytes at `0x40064900..0x400649af` (console ring data).
-  - The TX descriptor records frame length 1715 B against a 1536 B slot, so DMA would read 179 B past
-    the slot end: 175 B written by the overflow plus 4 untouched bytes after it.
+  - The TX descriptor records frame length 1715 B against a 1536 B slot. 175 B of that length are written
+    past the slot end by the overflow; the last 4 bytes are the frame FCS area documented under
+    [TX length handling and MAC registers](#tx-length-handling-and-mac-registers).
   - Next-slot layout overwritten by the 175 bytes: MAC `0x00..0x0b`, hardware tag `0x0c..0x13`,
     ethertype `0x14..0x15`, IPv4 header `0x16..0x29`, UDP header `0x2a..0x31`, payload `0x32..0xae`.
   - With `--queued-next` the next slot is pre-filled and its descriptor is marked busy. The overflow still
@@ -85,8 +86,7 @@ updated: 2026-12-14
   - slot offsets `0x000..0x0ac` = final request OID bytes `[82..254]` (173 attacker-controlled bytes)
   - slot offset `0x0ad` = `0x80`, `0x0ae` = `0x00` (value tag/len)
   - response lengths (varbind-list/PDU/outer) are computed from end pointer and fit 16 bit; IP total length = 1689, UDP
-    length = 1669, DMA TX descriptor length = 1715 bytes → DMA reads 179 B past 0x600 slot end (175 written + 4 bytes
-    from next memory, FCS area).
+    length = 1669, DMA TX descriptor length = 1715 bytes (frame 1711 B plus 4-byte FCS area).
 
 ## TX slot selection and buffer layout
 
@@ -107,6 +107,38 @@ updated: 2026-12-14
     then `*(net+0x5e8) = (slot+1) & 7`
   - Therefore slot index cycles deterministically 0..7 on every TX packet; attacker can reach any slot, including slot 7
     (send 7 calibration requests first).
+
+## TX length handling and MAC registers
+
+- `FUN_4002119c` writes the TX descriptor at `0x400211aa..0x40021290`:
+  - argument `r1` is the IPv4 total length (1689 for the PoC); `r7 = r1 + 0xe` is then raised to at least `0x3c`
+    (padding to a 60-byte frame without tag at `0x400211ac..0x400211d0`).
+  - at `0x4002126e..0x4002127c` it adds `0xc` (8-byte hardware tag plus 4-byte FCS area) and stores
+    `max(r1 + 0xe, 0x3c) + 0xc` in bits 16..31 of descriptor word 1. For the PoC that is `1703 + 0xc = 1715`.
+  - frame bytes in the slot from `slotbase` to payload end are `0x16 + r1 = 1711`; the final 4 bytes of the
+    descriptor length are the FCS area, not frame payload. The receive path reads the same field with
+    `ubfx r2, r1, 0x10, 0xe` at `0x40024cfa`.
+- Firmware sets no TX frame-size limit. The MAC/DMA block is `0xb0002000`; main initializes `+0x60c` (RX descriptor
+  ring `0x40066420`, `0x4002b79e`), `+0x6c0` (TX descriptor ring `0x400664a0`, `0x4002b7e0`), `+0x680` (RX kick,
+  `0x4002b754`/`0x4002b7a4`/`0x40024de8`), `+0x868` (TX kick, `0x4002128c`), `+0x800` (`0x4002b760..0x4002b76c`),
+  `+0x700`/`+0x704`/`+0x874` (`0x4002b7e8..0x4002b7f4`). No 1518, 1536 or jumbo length value and no comparison against
+  them exists in the TX path.
+- The receive path does bound IPv4 frames: at `0x40026480..0x4002648c` it computes `len - 0x2e` (the IPv4 payload
+  length) from descriptor word 1 and drops the frame when that is above `0x5ce` (descriptor length above 1532 B
+  including the 8-byte hardware tag and 4-byte FCS area). That check does not run on TX.
+- One other init write carries a size-like value: `0xb1001080 = 0x6000` at `0x4002bdf2..0x4002bdfe`, after a `0x1000`
+  write to `0xb0000000`. The register meaning is undocumented; it is outside the `0xb0002000` block and no public
+  98DX3216 register map exists.
+- Whether the MAC/switch drops, truncates or transmits a 1715-byte frame is not decidable from the firmware; it waits
+  on hardware validation or vendor documentation. See
+  [MAC max frame behavior](open-questions.md#mac-max-frame-behavior).
+- The 4 bytes after the payload (`0x40061faf..0x40061fb2` for slot 0, `0x400649af..0x400649b2` for slot 7) are the
+  frame FCS area at next-slot offset `0xaf..0xb2` (or console ring data for slot 7). Main zeroes RAM
+  `0x40058000..0x4006eaf7` at boot (`0x4002b4be..0x4002b4d4`), so they start as zero. Afterwards slots 0..6 hold
+  stale bytes from the most recent frame in that slot that reached offset `0xaf..0xb2` (payload bytes `0x7d..0x80`
+  of that frame), or zero if none did; slot 7 holds console ring bytes `0x400649af..0x400649b2` pushed by
+  `FUN_40020028`. An attacker can make the bytes known by arranging the previous frame in that slot, and slot 7 can
+  leak up to 4 console bytes if the ring write index has passed `0xb3`.
 
 ## Memory after TX pool and exploitability
 
@@ -130,8 +162,10 @@ updated: 2026-12-14
     malformed/oversized frames.
   - slot 7 overflow into `0x40064900..0x400649ae` = first 175 bytes of console ring **data** only; ring indices at
     `0x40058180` untouched, next state at `0x40065900` untouched.
-  - Max DMA length 1715 bytes (>0x600) reads 179 B beyond slot end; possible 4-byte over-read into adjacent memory as
-    FCS area if MAC accepts oversized frame.
+  - The 1715-byte descriptor length exceeds the 0x600 slot by 179 B: 175 overflow payload bytes plus the 4-byte FCS
+    area; the bytes are described under [TX length handling and MAC registers](#tx-length-handling-and-mac-registers).
+    If the MAC accepts the length, the frame leaves oversized; hardware behavior is
+    [unverified](open-questions.md#mac-max-frame-behavior).
 - Assessment: **pre-auth memory corruption → DoS / packet corruption / minor info-leak/malformed-jumbo frame; no
   direct control-flow or pointer overwrite, no direct RCE**. RCE would require chaining with another bug (e.g. corrupt
   queued packet metadata or console ring consumer).
