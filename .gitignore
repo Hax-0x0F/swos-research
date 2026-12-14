@@ -1,0 +1,5 @@
+# local scratch / generated dumps
+*.gpr
+*.rep/
+/tmp/
+.DS_Store
