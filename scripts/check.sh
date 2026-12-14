@@ -46,6 +46,44 @@ shell_scripts() {
     fi
 }
 
+
+python_files() {
+    git ls-files --cached --others --exclude-standard -- '*.py' \
+        ':(exclude).baseline/**' ':(exclude).claude/**' ':(exclude).pi/**' \
+        ':(exclude)artifacts/**' ':(exclude)work/**' ':(exclude)handoff/**'
+}
+
+python_syntax() {
+    files=$(python_files)
+    if [ -z "$files" ]; then
+        echo "no Python files"
+        return 0
+    fi
+    # shellcheck disable=SC2086
+    python3 -I -m py_compile $files
+}
+
+python_lint() {
+    files=$(python_files)
+    if [ -z "$files" ]; then
+        echo "no Python files"
+        return 0
+    fi
+    if command -v ruff >/dev/null 2>&1; then
+        # shellcheck disable=SC2086
+        ruff check $files
+    elif [ -n "${CI:-}" ]; then
+        echo "ruff is required in CI (install tools/requirements-dev.txt)"
+        return 1
+    else
+        echo "ruff not installed; skipped locally"
+    fi
+}
+
+python_tests() {
+    python3 -I -m unittest discover -s tests -p 'test_*.py'
+}
+
 step "Baseline: repo" fast python3 -I .baseline/check_repo.py
 step "Baseline: docs" fast python3 -I .baseline/docs_lint.py
 if [ -n "${CHECK_COMMITS:-}" ]; then
@@ -53,9 +91,10 @@ if [ -n "${CHECK_COMMITS:-}" ]; then
 fi
 step "Shell" fast shell_scripts
 
-# Project checks below: formatters and linters as fast, builds and full test suites as full.
-# step "Format" fast <command>
-# step "Tests" full <command>
+# Project checks.
+step "Python: syntax" fast python_syntax
+step "Python: lint" fast python_lint
+step "Python: tests" fast python_tests
 # step "Skips" full python3 -I .baseline/check_repo.py --skips "$log"   # config.skips in .baseline.json
 
 rm -f "$out"

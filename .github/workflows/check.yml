@@ -30,10 +30,12 @@ jobs:
       - name: Tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends python3 shellcheck
+          apt-get install -y --no-install-recommends python3 python3-venv shellcheck
+          python3 -m venv /tmp/tools
+          /tmp/tools/bin/pip install -q -r tools/requirements-dev.txt
       - name: Check
         env:
           CHECK_COMMITS: ${{ github.event_name == 'pull_request' && format('origin/{0}..HEAD', github.base_ref) || '' }}
         run: |
           git config --global --add safe.directory "$PWD"
-          scripts/check.sh
+          PATH="/tmp/tools/bin:$PATH" scripts/check.sh

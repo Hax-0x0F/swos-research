@@ -10,7 +10,7 @@ Instructions for every coding agent and person working in this repo. `CLAUDE.md`
 - Start at [docs/roadmap.md](docs/roadmap.md). Decisions: [docs/adr/](docs/adr/). Findings: [docs/findings/](docs/findings/).
 - Tracker: GitHub issues of `Hax-0x0F/swos-research` (`gh issue list`).
 - herdr prefix: `swos-`
-- Checks: `scripts/check.sh` (`--fast` for the quick steps).
+- Checks: `scripts/check.sh` (`--fast` for the quick steps). Narrow tests: `python3 -I -m unittest discover -s tests`.
 - User-facing strings: none; notes and tool output are English.
 
 ## Layout

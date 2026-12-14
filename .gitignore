@@ -11,6 +11,8 @@
 # Firmware image and generated reverse-engineering artifacts (kept locally, not tracked)
 /swos-css326-2.20.bin
 /artifacts/
+# Local Python environment
+.venv/
 # Personal Claude Code settings
 .claude/settings.local.json
 __pycache__/

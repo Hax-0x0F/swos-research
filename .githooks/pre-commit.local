@@ -1,0 +1,15 @@
+#!/bin/sh
+# Project-only fast checks; the baseline hook runs repo and docs checks separately.
+set -eu
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+files=$(git diff --cached --name-only --diff-filter=ACM -- '*.py')
+if [ -n "$files" ]; then
+    # shellcheck disable=SC2086
+    python3 -I -m py_compile $files
+    if command -v ruff >/dev/null 2>&1; then
+        # shellcheck disable=SC2086
+        ruff check $files
+    fi
+fi
+python3 -I -m unittest discover -s tests -p 'test_*.py'

@@ -20,4 +20,13 @@ mkdir -p /tmp/swos_proj
   -loader BinaryLoader -loader-baseAddr 0x40020000 -overwrite
 ```
 
-Run `scripts/check.sh` before a commit.
+Run `scripts/check.sh` before a commit.'
+
+## Checks
+
+Install the pinned Python tools and run the project checks:
+
+```bash
+python3 -m pip install -r tools/requirements-dev.txt
+scripts/check.sh --fast
+```
